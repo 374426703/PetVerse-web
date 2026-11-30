@@ -504,9 +504,9 @@ const gotoProfile = (userId) => {
 <template>
   <div class="page">
     <div class="page-container">
-      <div class="page-head">
+      <div v-if="topicMode" class="page-head">
         <div>
-          <h2 class="page-title">{{ topicMode ? `话题 · [${category}]` : '' }}</h2>
+          <h2 class="page-title">话题 · [{{ category }}]</h2>
         </div>
       </div>
 

@@ -27,7 +27,6 @@ import {
   uploadChatMedia,
 } from '@/api/ai'
 import { petAgeInfo, petHealthText, realPetMonths } from '@/utils/pet'
-import { trackAiFeedback } from '@/utils/track'
 
 // 当前时间戳（秒），本地新消息使用
 const nowSec = () => Math.floor(Date.now() / 1000)
@@ -338,15 +337,6 @@ const onMsgScroll = ({ scrollTop }) => {
 const jumpToLatest = () => {
   stickBottom.value = true
   scrollToBottom(true)
-}
-
-// AI 回答反馈：有用/无用，本地标记并上报数据中台（构成 AI 采纳率指标与反馈闭环）
-const onFeedback = (item, val) => {
-  if (!item || !item.msg) return
-  item.msg.feedback = item.msg.feedback === val ? 0 : val
-  if (item.msg.feedback !== 0) {
-    trackAiFeedback(currentSessionId.value, item.msg.id ?? item.idx, item.msg.feedback)
-  }
 }
 
 // 复制回答：优先用异步剪贴板，非安全上下文或权限被拒时回退到临时 textarea
@@ -985,10 +975,10 @@ const onEnterKey = (e) => {
 
             <div class="side-section session-section">
               <div class="side-title-row">
-                <span class="side-title">会话记录</span>
+                <span class="side-title">会话</span>
                 <div class="side-actions">
                   <el-tooltip content="长期记忆" placement="top">
-                    <el-button size="small" round :icon="Collection" @click="openMemories" />
+                    <el-button size="small" round :icon="Collection" @click="openMemories">记忆</el-button>
                   </el-tooltip>
                   <el-button size="small" round :icon="Plus" @click="newSession">新会话</el-button>
                 </div>
@@ -1096,7 +1086,7 @@ const onEnterKey = (e) => {
 
                   <div class="mp-section">
                     <div class="mp-title-row">
-                      <span class="mp-title">会话记录</span>
+                      <span class="mp-title">会话</span>
                       <div class="mp-actions">
                         <el-button
                           size="small"
@@ -1215,22 +1205,6 @@ const onEnterKey = (e) => {
                             <el-icon :size="13"><CopyDocument /></el-icon>
                           </button>
                         </el-tooltip>
-                        <template v-if="!item.msg.thinking && item.msg.content">
-                          <button
-                            type="button"
-                            class="msg-fb"
-                            :class="{ active: item.msg.feedback === 1 }"
-                            aria-label="有用"
-                            @click="onFeedback(item, 1)"
-                          >有用</button>
-                          <button
-                            type="button"
-                            class="msg-fb"
-                            :class="{ active: item.msg.feedback === -1 }"
-                            aria-label="无用"
-                            @click="onFeedback(item, -1)"
-                          >无用</button>
-                        </template>
                       </div>
                       <div
                         v-show="item.msg.content || item.msg.error || !item.msg.approval"
@@ -1484,12 +1458,11 @@ const onEnterKey = (e) => {
     <!-- 长期记忆管理弹窗：AI 跨会话记住的用户 / 宠物偏好，可查看与删除 -->
     <el-dialog
       v-model="memoryVisible"
-      title="AI 长期记忆"
+      title="长期记忆"
       width="560px"
       append-to-body
     >
       <div v-loading="loadingMemories" class="memory-body">
-        <p class="memory-tip">AI 在对话中沉淀的长期记忆（跨会话生效），删除后不再被引用</p>
         <template v-if="memoryGroups.length">
           <div v-for="group in memoryGroups" :key="group.title" class="memory-group">
             <div class="memory-group-title">{{ group.title }}</div>
@@ -2234,25 +2207,6 @@ const onEnterKey = (e) => {
 .msg-copy:hover {
   background: rgba(116, 132, 160, 0.14);
   color: var(--pv-ink);
-}
-.msg-fb {
-  margin-left: 4px;
-  padding: 1px 8px;
-  border: 1px solid rgba(116, 132, 160, 0.3);
-  border-radius: 7px;
-  background: transparent;
-  color: rgba(86, 93, 107, 0.75);
-  font-size: 12px;
-  line-height: 18px;
-  cursor: pointer;
-}
-.msg-fb:hover {
-  background: rgba(116, 132, 160, 0.14);
-  color: var(--pv-ink);
-}
-.msg-fb.active {
-  border-color: var(--el-color-primary);
-  color: var(--el-color-primary);
 }
 
 /* 气泡本体：统一的圆角尺度与行高，只靠"材质 + 朝向"区分角色 */
@@ -3063,11 +3017,6 @@ const onEnterKey = (e) => {
   max-height: 56vh;
   overflow-y: auto;
   padding-right: 4px;
-}
-.memory-tip {
-  margin: 0 0 12px;
-  font-size: 12px;
-  color: var(--pv-text-secondary);
 }
 .memory-group {
   margin-bottom: 14px;

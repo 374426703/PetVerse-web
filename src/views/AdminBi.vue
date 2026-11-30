@@ -1,110 +1,116 @@
 <template>
-  <div class="bi-page">
-    <div class="bi-head">
-      <h2 class="bi-title">数据看板</h2>
-      <div class="bi-actions">
-        <el-button :loading="loading" @click="loadAll">刷新</el-button>
-        <el-button type="primary" :loading="aggregating" @click="onAggregate">立即聚合</el-button>
-      </div>
-    </div>
-
-    <el-row :gutter="12" class="bi-stats">
-      <el-col v-for="s in assetStats" :key="s.label" :xs="12" :sm="8" :md="4">
-        <el-card shadow="never" class="stat-card">
-          <div class="stat-label">{{ s.label }}</div>
-          <div class="stat-value tabular-nums">{{ s.value }}</div>
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <el-card shadow="never" class="bi-block">
-      <template #header>今日核心指标</template>
-      <el-row :gutter="12">
-        <el-col v-for="m in todayKeyMetrics" :key="m.key" :xs="12" :sm="8" :md="4">
-          <div class="metric">
-            <div class="metric-label">{{ m.label }}</div>
-            <div class="metric-value tabular-nums">{{ m.display }}</div>
-          </div>
+  <div class="page">
+    <div class="page-container">
+      <el-row :gutter="12" class="bi-stats">
+        <el-col v-for="s in assetStats" :key="s.label" :xs="12" :sm="8" :md="4">
+          <el-card shadow="never" class="stat-card">
+            <div class="stat-label">{{ s.label }}</div>
+            <div class="stat-value tabular-nums">{{ s.value }}</div>
+          </el-card>
         </el-col>
       </el-row>
-    </el-card>
 
-    <el-card shadow="never" class="bi-block">
-      <template #header>
-        <div class="model-head">
-          <span>重排模型（反馈闭环）</span>
-          <el-button size="small" type="primary" :loading="training" @click="onTrain">训练模型</el-button>
+      <el-card shadow="never" class="bi-block">
+        <template #header>
+          <div class="card-header">
+            <span class="card-title">今日核心指标</span>
+            <div class="head-actions">
+              <el-button size="small" :loading="loading" @click="loadAll">刷新</el-button>
+              <el-button size="small" type="primary" :loading="aggregating" @click="onAggregate">立即聚合</el-button>
+            </div>
+          </div>
+        </template>
+        <el-row :gutter="12">
+          <el-col v-for="m in todayKeyMetrics" :key="m.key" :xs="12" :sm="8" :md="4">
+            <div class="metric">
+              <div class="metric-label">{{ m.label }}</div>
+              <div class="metric-value tabular-nums">{{ m.display }}</div>
+            </div>
+          </el-col>
+        </el-row>
+      </el-card>
+
+      <el-card shadow="never" class="bi-block">
+        <template #header>
+          <div class="card-header">
+            <span class="card-title">重排模型（反馈闭环）</span>
+            <el-button size="small" type="primary" :loading="training" @click="onTrain">训练模型</el-button>
+          </div>
+        </template>
+        <div v-if="activeModel" class="model-active">
+          <el-tag type="success" size="small">激活 v{{ activeModel.version }}</el-tag>
+          <span class="model-meta">算法 {{ activeModel.algorithm }}</span>
+          <span class="model-meta">AUC {{ Number(activeModel.auc || 0).toFixed(3) }}</span>
+          <span class="model-meta">样本 {{ activeModel.sampleCount }}</span>
+          <span class="model-meta">特征 {{ (activeModel.features || []).join(' / ') }}</span>
         </div>
-      </template>
-      <div v-if="activeModel" class="model-active">
-        <el-tag type="success" size="small">激活 v{{ activeModel.version }}</el-tag>
-        <span class="model-meta">算法 {{ activeModel.algorithm }}</span>
-        <span class="model-meta">AUC {{ Number(activeModel.auc || 0).toFixed(3) }}</span>
-        <span class="model-meta">样本 {{ activeModel.sampleCount }}</span>
-        <span class="model-meta">特征 {{ (activeModel.features || []).join(' / ') }}</span>
-      </div>
-      <el-empty v-else description="暂无激活模型，积累≥30条商品曝光样本后点击「训练模型」" :image-size="60" />
-      <el-table v-if="models.length" :data="models" size="small" border class="model-table">
-        <el-table-column prop="version" label="版本" min-width="70" />
-        <el-table-column prop="algorithm" label="算法" min-width="80" />
-        <el-table-column prop="auc" label="AUC" min-width="80" />
-        <el-table-column prop="sampleCount" label="样本数" min-width="80" />
-        <el-table-column label="状态" min-width="80">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">{{ row.status === 1 ? '激活' : '停用' }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="trainedAt" label="训练时间" min-width="160" />
-      </el-table>
-    </el-card>
+        <el-empty v-else description="暂无激活模型，积累≥30条商品曝光样本后点击「训练模型」" :image-size="60" />
+        <el-table v-if="models.length" :data="models" size="small" border class="model-table">
+          <el-table-column prop="version" label="版本" min-width="70" />
+          <el-table-column prop="algorithm" label="算法" min-width="80" />
+          <el-table-column prop="auc" label="AUC" min-width="80" />
+          <el-table-column prop="sampleCount" label="样本数" min-width="80" />
+          <el-table-column label="状态" min-width="80">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">{{ row.status === 1 ? '激活' : '停用' }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="trainedAt" label="训练时间" min-width="160" />
+        </el-table>
+      </el-card>
 
-    <el-card shadow="never" class="bi-block">
-      <template #header>近 7 日趋势</template>
-      <el-table :data="trendRows" size="small" border empty-text="暂无指标数据，点击「立即聚合」生成">
-        <el-table-column prop="date" label="日期" min-width="110" />
-        <el-table-column prop="dau" label="DAU" min-width="70" />
-        <el-table-column prop="event_count" label="事件量" min-width="80" />
-        <el-table-column prop="recommend_exposure" label="推荐曝光" min-width="90" />
-        <el-table-column prop="recommend_click" label="推荐点击" min-width="90" />
-        <el-table-column prop="ctr" label="推荐CTR" min-width="90" />
-        <el-table-column prop="ai_adoption" label="AI采纳率" min-width="90" />
-      </el-table>
-    </el-card>
+      <el-card shadow="never" class="bi-block">
+        <template #header>
+          <span class="card-title">近 7 日趋势</span>
+        </template>
+        <el-table :data="trendRows" size="small" border empty-text="暂无指标数据，点击「立即聚合」生成">
+          <el-table-column prop="date" label="日期" min-width="110" />
+          <el-table-column prop="dau" label="DAU" min-width="70" />
+          <el-table-column prop="event_count" label="事件量" min-width="80" />
+          <el-table-column prop="recommend_exposure" label="推荐曝光" min-width="90" />
+          <el-table-column prop="recommend_click" label="推荐点击" min-width="90" />
+          <el-table-column prop="ctr" label="推荐CTR" min-width="90" />
+          <el-table-column prop="ai_adoption" label="AI采纳率" min-width="90" />
+        </el-table>
+      </el-card>
 
-    <el-card shadow="never" class="bi-block">
-      <template #header>热门商品 Top 10</template>
-      <el-table :data="overview.topProducts || []" size="small" border empty-text="暂无商品统计">
-        <el-table-column prop="productId" label="商品ID" min-width="120" />
-        <el-table-column prop="exposureCnt" label="曝光" min-width="80" />
-        <el-table-column prop="clickCnt" label="点击" min-width="80" />
-        <el-table-column label="CTR" min-width="140">
-          <template #default="{ row }">
-            <el-progress :percentage="pct(row.ctr)" :stroke-width="10" />
-          </template>
-        </el-table-column>
-        <el-table-column prop="orderCnt" label="下单" min-width="70" />
-        <el-table-column prop="hotScore" label="热度" min-width="80" />
-      </el-table>
-    </el-card>
+      <el-card shadow="never" class="bi-block">
+        <template #header>
+          <span class="card-title">热门商品 Top 10</span>
+        </template>
+        <el-table :data="overview.topProducts || []" size="small" border empty-text="暂无商品统计">
+          <el-table-column prop="productId" label="商品ID" min-width="120" />
+          <el-table-column prop="exposureCnt" label="曝光" min-width="80" />
+          <el-table-column prop="clickCnt" label="点击" min-width="80" />
+          <el-table-column label="CTR" min-width="140">
+            <template #default="{ row }">
+              <el-progress :percentage="pct(row.ctr)" :stroke-width="10" />
+            </template>
+          </el-table-column>
+          <el-table-column prop="orderCnt" label="下单" min-width="70" />
+          <el-table-column prop="hotScore" label="热度" min-width="80" />
+        </el-table>
+      </el-card>
 
-    <el-card shadow="never" class="bi-block">
-      <el-tabs v-model="tab" @tab-change="onTabChange">
-        <el-tab-pane label="商品统计" name="products" />
-        <el-tab-pane label="用户画像" name="profiles" />
-        <el-tab-pane label="原始事件" name="events" />
-      </el-tabs>
-      <el-table v-loading="tableLoading" :data="tableRows" size="small" border empty-text="暂无数据">
-        <el-table-column v-for="col in tableCols" :key="col.prop" :prop="col.prop" :label="col.label" min-width="110" show-overflow-tooltip />
-      </el-table>
-      <el-pagination
-        class="bi-pager"
-        layout="prev, pager, next, total"
-        :total="tableTotal"
-        :page-size="pageSize"
-        :current-page="pageNum"
-        @current-change="onPage"
-      />
-    </el-card>
+      <el-card shadow="never" class="bi-block">
+        <el-tabs v-model="tab" @tab-change="onTabChange">
+          <el-tab-pane label="商品统计" name="products" />
+          <el-tab-pane label="用户画像" name="profiles" />
+          <el-tab-pane label="原始事件" name="events" />
+        </el-tabs>
+        <el-table v-loading="tableLoading" :data="tableRows" size="small" border empty-text="暂无数据">
+          <el-table-column v-for="col in tableCols" :key="col.prop" :prop="col.prop" :label="col.label" min-width="110" show-overflow-tooltip />
+        </el-table>
+        <el-pagination
+          class="bi-pager"
+          layout="prev, pager, next, total"
+          :total="tableTotal"
+          :page-size="pageSize"
+          :current-page="pageNum"
+          @current-change="onPage"
+        />
+      </el-card>
+    </div>
   </div>
 </template>
 
@@ -291,9 +297,6 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-.bi-page { padding: 16px; }
-.bi-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.bi-title { margin: 0; font-size: 20px; font-weight: 600; }
 .bi-stats { margin-bottom: 12px; }
 .stat-card { text-align: center; }
 .stat-label { font-size: 12px; color: var(--el-text-color-secondary); }
@@ -303,7 +306,32 @@ onMounted(loadAll)
 .metric-label { font-size: 12px; color: var(--el-text-color-secondary); }
 .metric-value { font-size: 20px; font-weight: 600; margin-top: 4px; }
 .bi-pager { margin-top: 12px; justify-content: flex-end; }
-.model-head { display: flex; align-items: center; justify-content: space-between; }
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.card-title {
+  font-weight: 700;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-title::before {
+  content: '';
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--pv-ink);
+}
+.head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .model-active { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .model-meta { font-size: 13px; color: var(--el-text-color-secondary); }
 .model-table { margin-top: 12px; }

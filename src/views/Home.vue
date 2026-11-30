@@ -138,7 +138,6 @@ const loadMain = async () => {
 /* ==================== 为你推荐（LangGraph 个性化推荐） ==================== */
 
 const recommendItems = ref([])
-const recommendSummary = ref('')
 const recommendLoading = ref(false)
 const recommendSlow = ref(false)
 const recommendFailed = ref(false)
@@ -165,7 +164,6 @@ const loadRecommend = async () => {
   const cached = readRecommendCache('home')
   if (cached) {
     recommendItems.value = cached.items
-    recommendSummary.value = cached.summary
   }
   recommendLoading.value = !cached
   recommendSlow.value = false
@@ -183,14 +181,12 @@ const loadRecommend = async () => {
     const data = await getRecommendations('home')
     if (sessionVersion !== authVersion.value || !loggedIn.value) return
     recommendItems.value = data.items || []
-    recommendSummary.value = data.summary || ''
     writeRecommendCache('home', data)
     trackRecommendExposure(recommendItems.value)
   } catch (e) {
     if (e.isAuth) {
       // 登录态失效：推荐属于个人化数据，旧缓存一并丢弃，交给 resetUserState 收拾残局
       recommendItems.value = []
-      recommendSummary.value = ''
       recommendFailed.value = false
       return
     }
@@ -215,7 +211,6 @@ const resetUserState = () => {
   pets.value = []
   loading.value = false
   recommendItems.value = []
-  recommendSummary.value = ''
   recommendLoading.value = false
   recommendSlow.value = false
   recommendFailed.value = false
@@ -299,12 +294,6 @@ const onSignIn = async () => {
 <template>
   <div class="page">
     <div class="page-container">
-      <!-- 欢迎 banner -->
-      <div class="hero-banner">
-        <div class="hello">{{ loggedIn ? '欢迎回来 👋' : '欢迎来到 PetVerse 👋' }}</div>
-        <div class="sub">{{ loggedIn ? '这里是你和宠物们的小窝' : '登录后即可登记宠物、领养虚拟伙伴' }}</div>
-      </div>
-
       <el-card v-if="loading" shadow="never" class="section">
         <el-skeleton :rows="6" animated />
       </el-card>
@@ -410,7 +399,6 @@ const onSignIn = async () => {
           <el-result
             icon="info"
             :title="loggedIn ? '你还没有宠物' : '登录后添加你的宠物'"
-            sub-title="登记你的真实宠物，或从图鉴领养一只虚拟伙伴"
           >
             <template #extra>
               <el-button type="primary" size="large" round @click="openOnboarding">
@@ -439,7 +427,7 @@ const onSignIn = async () => {
               <span class="recommend-pulse" aria-hidden="true"></span>
               {{ recommendSlow ? '首次生成稍慢，正在继续…' : 'AI 正在生成推荐' }}
             </span>
-            <span v-else-if="recommendSummary" class="recommend-summary">{{ recommendSummary }}</span>
+            <span v-else-if="recommendItems.length" class="recommend-summary" role="status">推荐生成完成</span>
           </div>
         </template>
 
@@ -521,7 +509,7 @@ const onSignIn = async () => {
           <div class="recommend-state-copy">
             <div class="recommend-state-title">还没有合适的推荐</div>
             <div class="recommend-state-desc">
-              {{ recommendSummary || '先去逛逛商城或社区，我们会根据你的行为继续调整。' }}
+              先去逛逛商城或社区，我们会根据你的行为继续调整。
             </div>
           </div>
           <div class="recommend-state-actions">
@@ -563,57 +551,6 @@ const onSignIn = async () => {
 <style scoped>
 .page {
   min-height: 100vh;
-}
-/* 首屏横幅：截图同款墨色磨砂——深色半透明 + 彩色柔光透出 + 1px 高光描边 */
-.hero-banner {
-  position: relative;
-  padding: 30px 34px;
-  overflow: hidden;
-  border-radius: var(--pv-radius-lg);
-  margin-bottom: 20px;
-  color: #fff;
-  background-color: rgba(24, 27, 34, 0.74);
-  background-image:
-    radial-gradient(120% 150% at 92% -30%, rgba(150, 172, 255, 0.28), transparent 62%),
-    radial-gradient(95% 130% at 4% 128%, rgba(255, 168, 194, 0.22), transparent 60%),
-    linear-gradient(150deg, rgba(46, 50, 62, 0.86) 0%, rgba(16, 18, 24, 0.78) 100%);
-  backdrop-filter: var(--pv-glass-blur);
-  -webkit-backdrop-filter: var(--pv-glass-blur);
-  border: 1px solid var(--pv-ink-glass-line);
-  box-shadow: var(--pv-ink-glass-shadow);
-}
-.hero-banner::before,
-.hero-banner::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-.hero-banner::before {
-  width: 240px;
-  height: 240px;
-  top: -100px;
-  right: -60px;
-}
-.hero-banner::after {
-  width: 130px;
-  height: 130px;
-  bottom: -70px;
-  right: 150px;
-}
-.hello {
-  color: #fff;
-  font-size: 22px;
-  font-weight: 700;
-  position: relative;
-  z-index: 1;
-}
-.sub {
-  color: rgba(255, 255, 255, 0.6);
-  margin-top: 6px;
-  font-size: 13px;
-  position: relative;
-  z-index: 1;
 }
 .section {
   margin-bottom: 20px;
@@ -1043,12 +980,6 @@ const onSignIn = async () => {
   }
 }
 @media (max-width: 768px) {
-  .hero-banner {
-    padding: 22px 20px;
-  }
-  .hello {
-    font-size: 19px;
-  }
   .pet-row {
     flex-wrap: wrap;
   }
