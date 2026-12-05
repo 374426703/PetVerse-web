@@ -124,6 +124,33 @@ export const isLoggedIn = () => !!state.token
 /** 当前登录用户资料（响应式，未登录为 null） */
 export const authUser = computed(() => state.user)
 
+/**
+ * 当前登录用户的角色数组（响应式）。
+ * 后端 user.role 以逗号分隔存储多个角色（如 "USER,ADMIN"），
+ * 这里统一解析成数组，避免各页面自行 split
+ */
+export const authRoles = computed(() => {
+  const raw = state.user?.role
+  if (!raw || typeof raw !== 'string') return []
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+})
+
+/**
+ * 判断当前用户是否拥有指定角色（响应式）。
+ * USER 为基础身份：已登录即视为拥有 USER，与后端 UserRole.hasRole 语义一致
+ *
+ * @param {string} role 角色名，如 'ADMIN'
+ * @returns {boolean}
+ */
+export const hasRole = (role) => {
+  if (!state.token) return false
+  if (role === 'USER') return true
+  return authRoles.value.includes(role)
+}
+
 /** 登录态代次（响应式） */
 export const authVersion = computed(() => state.version)
 

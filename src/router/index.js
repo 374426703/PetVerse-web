@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { clearAuth, confirmLogin, currentUser, getToken, isTokenExpired, safeRedirect } from '@/utils/auth'
+import { clearAuth, confirmLogin, getToken, hasRole, isTokenExpired, safeRedirect } from '@/utils/auth'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -156,8 +156,8 @@ router.beforeEach(async (to, from) => {
       return safeRedirect(to.query.redirect) || { name: 'home' }
     }
     if (to.meta.roles) {
-      const user = currentUser()
-      if (!to.meta.roles.includes(user?.role || 'USER')) {
+      // 用户可拥有多角色（role 为逗号分隔串），满足 meta.roles 中任一角色即可进入
+      if (!to.meta.roles.some((r) => hasRole(r))) {
         return { name: 'home' }
       }
     }

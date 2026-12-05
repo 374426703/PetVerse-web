@@ -5,7 +5,7 @@ import { ArrowDown, ArrowLeft, Bell, Menu } from '@element-plus/icons-vue'
 import logo from '@/assets/logo.jpg'
 import { NOTIF_SOURCE, getUnreadCount, markRead, pageNotifications } from '@/api/notification'
 import { DEFAULT_AVATAR } from '@/utils/avatar'
-import { authUser, clearAuth, isLoggedIn } from '@/utils/auth'
+import { authUser, clearAuth, hasRole, isLoggedIn } from '@/utils/auth'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,8 +33,15 @@ defineProps({
 // （旧实现直接读 localStorage，computed 没有任何响应式依赖，值被永久缓存，退出后头像仍挂在右上角）
 const user = computed(() => authUser.value)
 
-// 当前用户角色：USER/MERCHANT/ADMIN，存量用户无 role 时默认 USER
-const role = computed(() => user.value?.role || 'USER')
+/**
+ * 是否展示「商家入驻」入口：未入驻商家的人都可申请（含管理员）。
+ * 管理员同样可以开店（后端只校验是否已有店铺/待审核申请，不限制角色），
+ * 若只放行单一 USER 角色，拥有多角色或管理员身份的用户就找不到开店入口
+ */
+const canApplyMerchant = computed(() => !hasRole('MERCHANT'))
+
+/** 是否展示「商家中心」入口：商家或管理员 */
+const canEnterMerchantCenter = computed(() => hasRole('MERCHANT') || hasRole('ADMIN'))
 
 // ===== 移动端导航：≤768px 时横向菜单收进汉堡按钮 + 抽屉 =====
 // 个人信息不进主导航，入口只在右上角头像下拉框里
@@ -46,7 +53,10 @@ const NAV_ITEMS = [
   // 知识库是全用户共享的 AI 检索语料，入口只对管理员可见（路由与后端同样有校验）
   { path: '/kb', label: '知识库', roles: ['ADMIN'] },
   { path: '/shop', label: '宠物商城' },
+  // 大促活动专区：限时折扣 / 满减 / 秒杀统一入口，游客可浏览
+  { path: '/activities', label: '活动专区' },
   { path: '/coupons', label: '领券中心' },
+  { path: '/admin/activities', label: '活动管理', roles: ['ADMIN'] },
   { path: '/admin/coupons', label: '优惠券管理', roles: ['ADMIN'] },
   { path: '/admin/merchant-manage', label: '商家管理', roles: ['ADMIN'] },
   { path: '/admin/merchant-audit', label: '入驻审批', roles: ['ADMIN'] },
@@ -55,8 +65,10 @@ const NAV_ITEMS = [
   { path: '/admin/ai-extensions', label: 'AI扩展', roles: ['ADMIN'] },
 ]
 
-/** 按当前角色过滤主导航：无 roles 的项所有人可见 */
-const navItems = computed(() => NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(role.value)))
+/** 按当前角色过滤主导航：无 roles 的项所有人可见；多角色满足任一即可 */
+const navItems = computed(() => NAV_ITEMS.filter(
+  (item) => !item.roles || item.roles.some((r) => hasRole(r)),
+))
 
 const mobileQuery = window.matchMedia('(max-width: 768px)')
 const isMobile = ref(mobileQuery.matches)
@@ -257,8 +269,9 @@ onUnmounted(stopPolling)
           <template v-if="loggedIn">
             <div class="drawer-item" @click="goNav('/shop/cart')">购物车</div>
             <div class="drawer-item" @click="goNav('/shop/orders')">我的订单</div>
+            <div v-if="canApplyMerchant" class="drawer-item" @click="goNav('/merchant-apply')">商家入驻</div>
           </template>
-          <div v-if="role === 'MERCHANT' || role === 'ADMIN'" class="drawer-item" @click="goNav('/merchant-center')">
+          <div v-if="canEnterMerchantCenter" class="drawer-item" @click="goNav('/merchant-center')">
             商家中心
           </div>
           <template v-if="loggedIn">
@@ -326,10 +339,10 @@ onUnmounted(stopPolling)
               <el-dropdown-item @click="openMySpaces">我的动态</el-dropdown-item>
               <el-dropdown-item @click="router.push('/shop/cart')">购物车</el-dropdown-item>
               <el-dropdown-item @click="router.push('/shop/orders')">我的订单</el-dropdown-item>
-              <el-dropdown-item v-if="role === 'USER'" @click="router.push('/merchant-apply')">
+              <el-dropdown-item v-if="canApplyMerchant" @click="router.push('/merchant-apply')">
                 商家入驻
               </el-dropdown-item>
-              <el-dropdown-item v-if="role === 'MERCHANT' || role === 'ADMIN'" @click="router.push('/merchant-center')">
+              <el-dropdown-item v-if="canEnterMerchantCenter" @click="router.push('/merchant-center')">
                 商家中心
               </el-dropdown-item>
               <el-dropdown-item divided @click="onLogout">退出登录</el-dropdown-item>

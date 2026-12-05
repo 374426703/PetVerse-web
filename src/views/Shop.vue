@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search, ShoppingCart } from '@element-plus/icons-vue'
 import { pageProducts } from '@/api/shop'
+import { getCurrentActivities } from '@/api/activity'
 import { getRecommendations, readRecommendCache, writeRecommendCache } from '@/api/ai'
 import { authVersion, isLoggedIn, requireLogin } from '@/utils/auth'
 import { trackExposure, trackClick, trackSearch } from '@/utils/track'
@@ -51,9 +52,31 @@ const loadProducts = async () => {
 
 onMounted(() => {
   loadProducts()
+  loadActivities()
   // 「猜你喜欢」依赖个人画像走 ai-service，游客不请求：推荐接口不在网关 public-get-paths 里，
   // 带着过期令牌去请求必然 401，进商城就被弹登录框
   if (loggedIn.value) loadRecommend()
+})
+
+/* ==================== 大促活动入口 ==================== */
+
+// 当前进行中/即将开始的活动，用于商城顶部活动条：让用户能发现秒杀与满减入口
+const activities = ref([])
+
+const loadActivities = async () => {
+  try {
+    const res = await getCurrentActivities()
+    activities.value = res.data || []
+  } catch (e) {
+    // 活动服务不可用时不展示活动条，不影响正常购物
+    activities.value = []
+  }
+}
+
+/** 秒杀活动优先展示（优惠力度最大），其次按后端返回顺序 */
+const featuredActivity = computed(() => {
+  if (!activities.value.length) return null
+  return activities.value.find((a) => a.type === 3) || activities.value[0]
 })
 
 /* ==================== 猜你喜欢（LangGraph 个性化推荐） ==================== */
@@ -181,6 +204,14 @@ const openMyReviews = async () => {
             </div>
           </div>
         </template>
+
+        <!-- 大促活动条：有进行中活动时展示，点击进入活动专区 -->
+        <div v-if="featuredActivity" class="activity-bar" @click="router.push('/activities')">
+          <span class="activity-badge">{{ featuredActivity.type === 3 ? '秒杀' : '大促' }}</span>
+          <span class="activity-name">{{ featuredActivity.name }}</span>
+          <span v-if="featuredActivity.ruleDesc" class="activity-rule">{{ featuredActivity.ruleDesc }}</span>
+          <span class="activity-more">进入活动专区 ›</span>
+        </div>
 
         <div v-loading="loading" class="product-grid">
           <div
@@ -312,6 +343,46 @@ const openMyReviews = async () => {
   gap: 16px;
   min-height: 120px;
   position: relative;
+}
+
+/* 大促活动条：与商品网格同宽，点击进入活动专区 */
+.activity-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: var(--pv-radius);
+  background: linear-gradient(90deg, #fff1f0, #fff7e6);
+  border: 1px solid #ffccc7;
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+}
+.activity-bar:hover {
+  box-shadow: 0 2px 10px rgba(245, 108, 108, 0.18);
+}
+.activity-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #f56c6c;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+}
+.activity-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+.activity-rule {
+  font-size: 13px;
+  color: #f56c6c;
+}
+.activity-more {
+  margin-left: auto;
+  font-size: 13px;
+  color: #909399;
 }
 /* 宽屏固定 7 列：auto-fill 在不同窗口宽度下列数会浮动，导致每页 14 条铺不满，
    这里 ≥1440px 锁定 7 列，与每页条数（14 = 7×2）严格对齐 */
