@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ShoppingCart } from '@element-plus/icons-vue'
 import { addCartItem, buyNowOrder, deleteReviewReply, getProductDetail, getReviewSummary, pageProductReviews, pageReviewReplies, payOrder, saveReviewReply } from '@/api/shop'
 import { queryAvailableCoupons } from '@/api/coupon'
+import { getProductActivity } from '@/api/activity'
+import SeckillButton from '@/components/SeckillButton.vue'
 import { summarizeProductReviews } from '@/api/ai'
 import { DEFAULT_AVATAR } from '@/utils/avatar'
 import { requireLogin, authUser } from '@/utils/auth'
@@ -67,6 +69,30 @@ const loadDetail = async () => {
 const goStore = () => {
   if (detail.value?.merchantId) {
     router.push(`/shop/store/${detail.value.merchantId}`)
+  }
+}
+
+/* ==================== 营销活动（活动价 / 秒杀入口） ==================== */
+
+const activity = ref(null)
+const now = ref(Math.floor(Date.now() / 1000))
+
+/** 该商品当前是否处于秒杀活动（秒杀商品不走常规加购/购买链路） */
+const isSeckillProduct = computed(() => !!activity.value?.seckill)
+
+/** 活动是否在可下单时间窗内（以服务端 epoch 为准，避免客户端时钟偏差） */
+const activityInWindow = computed(() => {
+  if (!activity.value) return false
+  return now.value >= activity.value.beginTimeEpoch && now.value <= activity.value.endTimeEpoch
+})
+
+const loadActivity = async () => {
+  try {
+    const res = await getProductActivity(productId.value)
+    activity.value = res.data || null
+  } catch (e) {
+    // 无活动或活动服务不可用时按普通商品展示，不影响常规购买
+    activity.value = null
   }
 }
 
@@ -402,8 +428,8 @@ onMounted(() => {
   loadDetail()
   loadSummary()
   loadReviews()
-})
-</script>
+  loadActivity()
+})</script>
 
 <template>
   <div class="page">
@@ -452,9 +478,11 @@ onMounted(() => {
                 </el-tag>
               </div>
               <div class="info-price-box">
-                <span class="price-label">售价</span>
-                <span class="price">¥{{ detail.price }}</span>
-                <span class="stock">库存 {{ detail.stock }}</span>
+                <span class="price-label">{{ activity ? '活动价' : '售价' }}</span>
+                <span class="price">¥{{ activity ? activity.activityPrice : detail.price }}</span>
+                <s v-if="activity" class="origin-price">¥{{ activity.originPrice }}</s>
+                <span class="stock">库存 {{ activity ? activity.stock : detail.stock }}</span>
+                <el-tag v-if="activity" type="danger" size="small" effect="dark">{{ activity.activityName }}</el-tag>
               </div>
               <div class="info-shop">
                 <span class="shop-label">店铺</span>
@@ -466,7 +494,19 @@ onMounted(() => {
                 <el-input-number v-model="quantity" :min="1" :max="Math.max(detail.stock || 1, 1)" />
                 <span class="buy-total">合计：<em>¥{{ buyTotal }}</em></span>
               </div>
-              <div class="info-actions">
+              <!-- 秒杀商品：隐藏常规加购/购买入口，改用秒杀链路 -->
+              <div v-if="isSeckillProduct" class="info-actions">
+                <SeckillButton
+                  :activity-id="activity.activityId"
+                  :product-id="detail.id"
+                  :stock="activity.stock"
+                  :disabled="!activityInWindow"
+                  :begin-time-epoch="activity.beginTimeEpoch"
+                  :end-time-epoch="activity.endTimeEpoch"
+                />
+                <span class="seckill-tip">秒杀商品限购 {{ activity.limitPerUser }} 件，不可用优惠券</span>
+              </div>
+              <div v-else class="info-actions">
                 <el-button
                   size="large"
                   :icon="ShoppingCart"
@@ -1304,5 +1344,18 @@ onMounted(() => {
 .pay-tip {
   font-size: 12px;
   color: var(--pv-text-secondary);
+}
+
+/* 活动价划线原价与秒杀提示 */
+.origin-price {
+  font-size: 14px;
+  color: var(--pv-text-secondary);
+  text-decoration: line-through;
+  margin-left: 6px;
+}
+.seckill-tip {
+  font-size: 12px;
+  color: #e6a23c;
+  margin-left: 8px;
 }
 </style>

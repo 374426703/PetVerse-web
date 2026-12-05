@@ -195,6 +195,9 @@ const openMyReviews = () => {
               <el-tag :type="statusTagType(displayStatus(order))" size="small" effect="plain">
                 {{ displayStatusName(order) }}
               </el-tag>
+              <!-- 订单来源活动标签：1-活动订单 2-秒杀订单 -->
+              <el-tag v-if="order.orderType === 2" type="danger" size="small" effect="dark">秒杀</el-tag>
+              <el-tag v-else-if="order.orderType === 1" type="warning" size="small" effect="plain">活动价</el-tag>
             </div>
 
             <div class="order-shop">

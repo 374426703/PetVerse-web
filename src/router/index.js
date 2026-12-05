@@ -30,6 +30,9 @@ const router = createRouter({
         },
         { path: 'shop', name: 'shop', component: () => import('@/views/Shop.vue'), meta: { public: true } },
         { path: 'shop/product/:id', name: 'productDetail', component: () => import('@/views/ProductDetail.vue'), meta: { public: true } },
+        // 大促活动：列表与详情游客可浏览（public），秒杀下单由页面内 requireLogin 拦截
+        { path: 'activities', name: 'activities', component: () => import('@/views/ActivityList.vue'), meta: { public: true } },
+        { path: 'activities/:id', name: 'activityDetail', component: () => import('@/views/ActivityDetail.vue'), meta: { public: true } },
         {
           // 领券中心：普通用户领取优惠券、查看我的优惠券
           path: 'coupons',
@@ -60,6 +63,13 @@ const router = createRouter({
           path: 'admin/coupons',
           name: 'adminCoupons',
           component: () => import('@/views/AdminCoupons.vue'),
+          meta: { requiresAuth: true, roles: ['ADMIN'] },
+        },
+        {
+          // 管理端营销活动配置：新建/发布/下线/删除活动，配置活动商品与库存
+          path: 'admin/activities',
+          name: 'adminActivities',
+          component: () => import('@/views/AdminActivities.vue'),
           meta: { requiresAuth: true, roles: ['ADMIN'] },
         },
         {
